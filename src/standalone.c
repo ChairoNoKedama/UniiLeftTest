@@ -12,6 +12,7 @@
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/keymap.h>
 #include <zmk/usb.h>
+#include <zmk/usb_hid.h>
 #include <stdlib.h>
 
 enum {
@@ -42,7 +43,7 @@ static int sums[2], lows[2], highs[2], filtered[2], samples;
 static bool powered, calibrated, filter_valid, armed, scroll_mode;
 static bool navigation_sent;
 static int64_t scroll_due;
-static bool alt_active;
+static bool alt_active, keyboard_resync;
 static int64_t alt_due;
 static K_MUTEX_DEFINE(alt_lock);
 static struct k_work_delayable sample_work;
@@ -221,7 +222,12 @@ static void sample(struct k_work *work) {
 static void stop_alt(void) {
     if (alt_active) {
         alt_active = false;
-        key(LALT, false);
+        if (usb_ready()) {
+            key(LALT, false);
+        } else {
+            zmk_hid_release(LALT);
+            keyboard_resync = true;
+        }
     }
     k_work_cancel_delayable(&alt_work);
 }
@@ -285,6 +291,12 @@ static int usb_changed(const zmk_event_t *event) {
             gpio_pin_set_dt(&power, 0);
             powered = false;
         }
+    } else {
+        k_mutex_lock(&alt_lock, K_FOREVER);
+        if (keyboard_resync && zmk_usb_hid_send_keyboard_report() == 0) {
+            keyboard_resync = false;
+        }
+        k_mutex_unlock(&alt_lock);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }

@@ -24,4 +24,4 @@ jobs:
           name: firmware
           path: firmware
       - name: Check UF2 file format, family, and block sequence
-        run: python3 scripts/verify_uf2.py firmware/unii_left_standalone_debug.uf2
+        run: python3 scripts/verify_uf2.py firmware/unii_left_standalone.uf2
