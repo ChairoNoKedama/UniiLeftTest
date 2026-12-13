@@ -4,7 +4,7 @@ Standalone **USB HID** firmware for the Unii left PCB, independent of right half
 
 ## Build
 - GitHub Actions: **Build Unii left standalone** > latest successful run > Artifacts > `unii-left-standalone-debug`.
-- Extract `unii_left_standalone_debug.uf2` from ZIP.
+- Extract `unii_left_standalone_debug.uf2` from the merged ZIP.
 - Firmware: ZMK pinned to commit `4de313367288aad5aeaa1243890e40dc813f7008` (same as source project); board `xiao_ble/nrf52840/zmk`. This target is used for XIAO nRF52840 and Plus, pending physical validation.
 - Requires the existing Adafruit/nRF52840 UF2 bootloader. See `docs/TEST_PROCEDURE.md`.
 

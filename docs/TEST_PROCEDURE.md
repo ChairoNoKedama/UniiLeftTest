@@ -3,7 +3,7 @@
 ## Firmware
 
 1. Open [Actions](https://github.com/ChairoNoKedama/UniiLeftTest/actions/workflows/build.yml).
-2. Choose a workflow run with a **green checkmark** and open `unii-left-standalone-debug` under **Artifacts**.
+2. Choose a workflow run with a **green checkmark** and open `firmware` under **Artifacts**.
 3. Unzip the downloaded ZIP. Confirm `unii_left_standalone_debug.uf2` is present (not a `.zip` renamed to `.uf2`).
 4. **Remove the CR2450 battery** before USB power; leave the right half disconnected.
 
