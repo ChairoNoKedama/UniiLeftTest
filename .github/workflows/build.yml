@@ -1,27 +1,46 @@
-name: Build Unii left standalone
-
+name: Build Unii AJS hardware diagnostic
 on:
   push:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@4de313367288aad5aeaa1243890e40dc813f7008
-
-  verify:
-    name: Verify nRF52840 UF2
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Zephyr diagnostic
+        run: |
+          west init -l config
+          west update --fetch-opt=--filter=tree:0
+          west zephyr-export
+          west build -b xiao_ble/nrf52840 -s diagnostic/ajs -d build-ajs
+          cp build-ajs/zephyr/zephyr.uf2 unii_left_ajs_diag.uf2
+          python3 scripts/verify_uf2.py unii_left_ajs_diag.uf2
+          ! grep -E '^(CONFIG_BT|CONFIG_USB_HID_DEVICE|CONFIG_ZMK)=y$' build-ajs/zephyr/.config
+          grep -E '^CONFIG_(ADC|USB_CDC_ACM|BUILD_OUTPUT_UF2)=y$' build-ajs/zephyr/.config
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unii_left_ajs_diag
+          path: unii_left_ajs_diag.uf2
+          if-no-files-found: error
+  transfer:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download merged firmware artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: firmware
-          path: firmware
-      - name: Check UF2 file format, family, and block sequence
-        run: python3 scripts/verify_uf2.py firmware/unii_left_standalone.uf2
+          name: unii_left_ajs_diag
+      - name: Export exact UF2 bytes for direct delivery
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, zlib
+          from pathlib import Path
+          raw = Path("unii_left_ajs_diag.uf2").read_bytes()
+          payload = base64.b64encode(zlib.compress(raw, 9)).decode()
+          print("AJS_SHA256", hashlib.sha256(raw).hexdigest(), len(raw))
+          for offset in range(0, len(payload), 1024):
+              print(f"AJS_DATA {offset:06} {payload[offset:offset + 1024]}")
+          PY
