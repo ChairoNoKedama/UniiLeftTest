@@ -17,14 +17,14 @@ jobs:
           west update --fetch-opt=--filter=tree:0
           west zephyr-export
           west build -b xiao_ble/nrf52840 -s diagnostic/ajs -d build-ajs
-          cp build-ajs/zephyr/zephyr.uf2 unii_left_ajs_diag.uf2
-          python3 scripts/verify_uf2.py unii_left_ajs_diag.uf2
+          cp build-ajs/zephyr/zephyr.uf2 unii_left_ajs_diag_v2.uf2
+          python3 scripts/verify_uf2.py unii_left_ajs_diag_v2.uf2
           ! grep -E '^(CONFIG_BT|CONFIG_USB_HID_DEVICE|CONFIG_ZMK)=y$' build-ajs/zephyr/.config
           grep -E '^CONFIG_(ADC|USB_CDC_ACM|BUILD_OUTPUT_UF2)=y$' build-ajs/zephyr/.config
       - uses: actions/upload-artifact@v4
         with:
-          name: unii_left_ajs_diag
-          path: unii_left_ajs_diag.uf2
+          name: unii_left_ajs_diag_v2
+          path: unii_left_ajs_diag_v2.uf2
           if-no-files-found: error
   transfer:
     runs-on: ubuntu-latest
@@ -32,13 +32,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: unii_left_ajs_diag
+          name: unii_left_ajs_diag_v2
       - name: Export exact UF2 bytes for direct delivery
         run: |
           python3 - <<'PY'
           import base64, hashlib, zlib
           from pathlib import Path
-          raw = Path("unii_left_ajs_diag.uf2").read_bytes()
+          raw = Path("unii_left_ajs_diag_v2.uf2").read_bytes()
           payload = base64.b64encode(zlib.compress(raw, 9)).decode()
           print("AJS_SHA256", hashlib.sha256(raw).hexdigest(), len(raw))
           for offset in range(0, len(payload), 1024):

@@ -3,7 +3,7 @@
 USB CDC only. No keyboard or pointing reports. Open the COM port at
 115200, 8N1, with DTR enabled and hardware flow control disabled. Type
 `1` to power the joystick from D2, or `0` to return D2 to high impedance.
-D2 is high impedance at boot. Use USB power with the coin cell removed.
+D2 is high impedance at boot. Send `n/u/d/r/l/p` to mark neutral, up, down, right, left or push in the log. D2 readback uses SAADC AIN4 (P0.28). Use USB power with the coin cell removed.
 
 | Field | Signal | XIAO Plus pin | nRF52840 pin | AJS connector J2 |
 | --- | --- | --- | --- | --- |

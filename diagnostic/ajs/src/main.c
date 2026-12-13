@@ -86,7 +86,7 @@ int main(void)
             continue;
         }
         if (!was_open) {
-            printk("\nUnii AJS diagnostic v1 | 1=power on, 0=high impedance | values: raw/mV\n");
+            printk("\nUnii AJS diagnostic v2 | 1=power on, 0=high impedance | markers n/u/d/r/l/p | raw/mV\n");
             was_open = true;
         }
 
@@ -101,6 +101,9 @@ int main(void)
                     next_sample = k_uptime_get() + 50;
                 }
                 printk("D2 %s result=%d\n", enable ? "ON" : "Hi-Z", power_error);
+            } else if (command == 'n' || command == 'u' || command == 'd' ||
+                       command == 'r' || command == 'l' || command == 'p') {
+                printk("MARK %c\n", command);
             }
         }
 
