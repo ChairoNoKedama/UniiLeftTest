@@ -1,0 +1,3 @@
+description: Unii ANO window switching
+compatible: "unii,behavior-ano-tab"
+include: one_param.yaml

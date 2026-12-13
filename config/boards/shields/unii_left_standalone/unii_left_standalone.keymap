@@ -1,17 +1,61 @@
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/mouse.h>
+
 / {
+    behaviors {
+        ano_tab: ano_tab {
+            compatible = "unii,behavior-ano-tab";
+            #binding-cells = <1>;
+        };
+        ano_scroll: ano_scroll {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&msc SCRL_DOWN>, <&msc SCRL_UP>;
+            tap-ms = <20>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+        jis_bracket {
+            timeout-ms = <30>;
+            key-positions = <10 11>;
+            bindings = <&kp RBKT>;
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
         base {
             bindings = <
-                &kp TAB &kp Q &kp W &kp E &kp R &kp T
-                &kp Y &kp ESC &kp A &kp S &kp D &kp F &kp G
-                &kp H &kp LSHIFT &kp Z &kp X &kp C &kp V &kp B
-                &kp LCTRL &kp SPACE &kp BSPC
-                &kp N1 &kp N2 &kp N3 &kp N4 &kp N5
-                &kp ESC &kp LEFT &kp RIGHT &kp UP &kp DOWN
+                &kp TAB &kp Q &kp W &kp E &kp R &kp T &kp ESC &kp LSHIFT &kp A &kp S &kp D &kp F &kp G &kp INT4 &kp LCTRL &kp Z &kp X &kp C &kp V &kp B &kp LALT &kp GRAVE
+                &lt 2 SPACE
+                &kp N4 &kp N5 &kp N1 &kp N2 &kp N3
+                &mkp LCLK &ano_tab 1 &ano_tab 0 &kp LG(TAB) &kp LC(TAB)
+                &tog 1 &kp PRINTSCREEN
             >;
+            sensor-bindings = <&ano_scroll>;
+        };
+        joystick_mode {
+            bindings = <
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+            >;
+            sensor-bindings = <&ano_scroll>;
+        };
+        symbols {
+            bindings = <
+                &trans &kp LS(N1) &kp LS(N2) &kp LS(N3) &kp LS(N4) &kp LS(N5) &trans
+                &trans &kp F1 &kp F2 &kp F3 &kp F4 &kp F5 &trans
+                &trans &kp F6 &kp F7 &kp F8 &kp F9 &kp F10 &trans
+                &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans
+            >;
+            sensor-bindings = <&ano_scroll>;
         };
     };
 };

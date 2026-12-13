@@ -1,0 +1,9 @@
+description: Unii analog joystick with switched GPIO power
+compatible: "unii,usb-joystick"
+include: base.yaml
+properties:
+  io-channels:
+    required: true
+  power-gpios:
+    type: phandle-array
+    required: true
