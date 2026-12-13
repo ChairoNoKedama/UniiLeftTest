@@ -73,7 +73,7 @@ static void scroll(int amount) {
     int err = input_report_rel(DEVICE_DT_GET(DT_NODELABEL(ano_action)),
                                INPUT_REL_WHEEL, amount, true, K_NO_WAIT);
     if (err) {
-        LOG_WRN_RATELIMIT("Wheel input queue: %d", err);
+        LOG_WRN("Wheel input queue: %d", err);
     }
 }
 
@@ -200,6 +200,13 @@ static void process_sample(const int16_t values[2]) {
     }
 }
 
+static void report_ajs_error(const char *operation, int err) {
+    if (k_uptime_get() >= next_sample_log) {
+        LOG_WRN("AJS %s: %d", operation, err);
+        next_sample_log = k_uptime_get() + 1000;
+    }
+}
+
 static void sample(struct k_work *work) {
     ARG_UNUSED(work);
     if (!usb_ready()) {
@@ -212,7 +219,7 @@ static void sample(struct k_work *work) {
     if (!powered) {
         const int err = gpio_pin_set_dt(&power, 1);
         if (err) {
-            LOG_WRN_RATELIMIT("AJS power GPIO: %d", err);
+            report_ajs_error("power GPIO", err);
         }
         powered = err == 0;
         k_work_reschedule(&sample_work, K_MSEC(SAMPLE_MS));
@@ -226,7 +233,7 @@ static void sample(struct k_work *work) {
     };
     const int err = adc_read(channels[0].dev, &sequence);
     if (err) {
-        LOG_WRN_RATELIMIT("AJS ADC read: %d", err);
+        report_ajs_error("ADC read", err);
         reset_stick();
     } else if (usb_ready()) {
         if (k_uptime_get() >= next_sample_log) {
