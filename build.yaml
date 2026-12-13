@@ -1,4 +1,4 @@
 include:
   - board: xiao_ble/nrf52840/zmk
     shield: unii_left_standalone
-    artifact-name: unii-left-standalone-debug
+    artifact-name: unii_left_standalone_debug
