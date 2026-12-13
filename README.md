@@ -21,13 +21,16 @@ combo target the Windows 106/109-key Japanese layout. JIS HID usages:
 変換 0x8A, 半角／全角 0x35, left bracket 0x30.
 The full ordered bindings are in the shield keymap.
 
-The AJS starts sampling when USB HID is ready. Leave it centered for the first
-16 samples. See the settings at the top of `src/standalone.c`: ADC 12 bits,
-20 ms period, 2 ms settle, 600/400 press/release thresholds, 1200 deep threshold,
-300 ms delay and 80 ms repeat. Axis swap and inversion are adjustable there.
-Layer 1 emits scroll steps at intervals from 180 to 40 ms, and sends Back or
-Forward once before returning to neutral. Each arrow report is a complete tap.
-The ANO encoder uses 48 steps and 24 triggers per turn. Reverse the sensor
+The AJS GPIO supplies continuous power while USB HID is ready. Leave the
+stick centered at startup. Calibration uses 32 stable samples and retries
+when a sample window is unstable or near an ADC rail. The 12-bit ADC is
+sampled every 20 ms. Initial thresholds are 300 (press), 150 (release), and
+900 (deep tilt). Axis swap and inversion can be adjusted in
+`src/standalone.c`. The USB serial console (115200 baud) reports raw X/Y ADC
+values, calibration status, and ADC/GPIO errors. Layer 1 retains variable-rate
+scrolling and sends Back or Forward once per sideways gesture.
+
+The ANO encoder uses 48 steps and 24 triggers per turn. Each decoded trigger reports one USB wheel step. Reverse the sensor
 bindings to correct rotation if necessary. ANO selection repeats after 400 ms
 and every 250 ms thereafter. ANO right sends a single Alt+Tab.
 

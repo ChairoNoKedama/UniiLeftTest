@@ -4,6 +4,8 @@
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/init.h>
+#include <zephyr/input/input.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/kernel.h>
 #include <drivers/behavior.h>
 #include <dt-bindings/zmk/keys.h>
@@ -15,10 +17,14 @@
 #include <zmk/usb_hid.h>
 #include <stdlib.h>
 
+LOG_MODULE_REGISTER(unii_standalone, LOG_LEVEL_INF);
+
+enum ano_command { ANO_SWITCH_ONCE, ANO_SWITCH_REPEAT, ANO_SCROLL_DOWN, ANO_SCROLL_UP };
+
 enum {
-    SAMPLE_MS = 20, SETTLE_MS = 2, CAL_SAMPLES = 16,
-    ADC_CENTER = 2048, ADC_MAX = 4095, ADC_MARGIN = 512, ADC_CAL_SPAN = 128,
-    PRESS = 600, RELEASE = 400, DEEP = 1200,
+    SAMPLE_MS = 20, CAL_SAMPLES = 32,
+    ADC_CENTER = 2048, ADC_MAX = 4095, ADC_RAIL_MARGIN = 64, ADC_CAL_SPAN = 128,
+    PRESS = 300, RELEASE = 150, DEEP = 900,
     REPEAT_DELAY = 300, REPEAT_INTERVAL = 80,
     ALT_DELAY = 400, ALT_INTERVAL = 250,
     SWAP_XY = 0, INVERT_X = 0, INVERT_Y = 0,
@@ -38,7 +44,8 @@ struct axis {
 };
 
 static struct axis axes[2];
-static int center[] = {ADC_CENTER, ADC_CENTER};
+static int center[2];
+static int64_t next_sample_log;
 static int sums[2], lows[2], highs[2], filtered[2], samples;
 static bool powered, calibrated, filter_valid, armed, scroll_mode;
 static bool navigation_sent;
@@ -62,6 +69,19 @@ static void tap(uint32_t code) {
     key(code, false);
 }
 
+static void scroll(int amount) {
+    int err = input_report_rel(DEVICE_DT_GET(DT_NODELABEL(ano_action)),
+                               INPUT_REL_WHEEL, amount, true, K_NO_WAIT);
+    if (err) {
+        LOG_WRN_RATELIMIT("Wheel input queue: %d", err);
+    }
+}
+
+static void reset_calibration_window(void) {
+    samples = 0;
+    sums[0] = sums[1] = 0;
+}
+
 static void reset_stick(void) {
     for (size_t i = 0; i < ARRAY_SIZE(axes); i++) {
         axes[i] = (struct axis){0};
@@ -71,8 +91,7 @@ static void reset_stick(void) {
     navigation_sent = false;
     scroll_due = 0;
     if (!calibrated) {
-        samples = 0;
-        sums[0] = sums[1] = 0;
+        reset_calibration_window();
     }
 }
 
@@ -86,9 +105,10 @@ static void calibrate(const int16_t values[2]) {
         return;
     }
     for (size_t i = 0; i < ARRAY_SIZE(center); i++) {
-        if (highs[i] - lows[i] > ADC_CAL_SPAN || lows[i] < ADC_CENTER - ADC_MARGIN ||
-            highs[i] > ADC_CENTER + ADC_MARGIN) {
-            calibrated = true;
+        if (highs[i] - lows[i] > ADC_CAL_SPAN || lows[i] < ADC_RAIL_MARGIN ||
+            highs[i] > ADC_MAX - ADC_RAIL_MARGIN) {
+            LOG_INF("AJS retry: X=%d..%d Y=%d..%d", lows[0], highs[0], lows[1], highs[1]);
+            reset_calibration_window();
             return;
         }
     }
@@ -96,6 +116,7 @@ static void calibrate(const int16_t values[2]) {
         center[i] = sums[i] / CAL_SAMPLES;
     }
     calibrated = true;
+    LOG_INF("AJS center X=%d Y=%d", center[0], center[1]);
 }
 
 static int direction(int delta, int previous) {
@@ -143,9 +164,7 @@ static void scroll_sample(int x, int y, int64_t now) {
     }
     const int magnitude = CLAMP(abs(y), PRESS, ADC_CENTER);
     const int interval = 180 - 140 * (magnitude - PRESS) / (ADC_CENTER - PRESS);
-    zmk_hid_mouse_scroll_update(0, -vertical);
-    zmk_endpoint_send_mouse_report();
-    zmk_hid_mouse_scroll_set(0, 0);
+    scroll(-vertical);
     scroll_due = now + interval;
 }
 
@@ -191,14 +210,12 @@ static void sample(struct k_work *work) {
         return;
     }
     if (!powered) {
-        if (gpio_pin_set_dt(&power, 1) == 0) {
-            powered = true;
-            k_work_reschedule(&sample_work, K_MSEC(SETTLE_MS));
-        } else {
-            gpio_pin_set_dt(&power, 0);
-            reset_stick();
-            k_work_reschedule(&sample_work, K_MSEC(SAMPLE_MS));
+        const int err = gpio_pin_set_dt(&power, 1);
+        if (err) {
+            LOG_WRN_RATELIMIT("AJS power GPIO: %d", err);
         }
+        powered = err == 0;
+        k_work_reschedule(&sample_work, K_MSEC(SAMPLE_MS));
         return;
     }
 
@@ -208,15 +225,21 @@ static void sample(struct k_work *work) {
         .buffer_size = sizeof(values), .resolution = 12,
     };
     const int err = adc_read(channels[0].dev, &sequence);
-    const int off_err = gpio_pin_set_dt(&power, 0);
-    powered = false;
-    if (err || off_err || !usb_ready() || values[0] < 0 || values[0] > ADC_MAX ||
-        values[1] < 0 || values[1] > ADC_MAX) {
+    if (err) {
+        LOG_WRN_RATELIMIT("AJS ADC read: %d", err);
         reset_stick();
-    } else {
-        process_sample(values);
+    } else if (usb_ready()) {
+        if (k_uptime_get() >= next_sample_log) {
+            LOG_INF("AJS raw X=%d Y=%d calibrated=%d", values[0], values[1], calibrated);
+            next_sample_log = k_uptime_get() + 200;
+        }
+        if (values[0] >= 0 && values[0] <= ADC_MAX && values[1] >= 0 && values[1] <= ADC_MAX) {
+            process_sample(values);
+        } else {
+            reset_stick();
+        }
     }
-    k_work_reschedule(&sample_work, K_MSEC(SAMPLE_MS - SETTLE_MS));
+    k_work_reschedule(&sample_work, K_MSEC(SAMPLE_MS));
 }
 
 static void stop_alt(void) {
@@ -250,9 +273,16 @@ static void repeat_alt(struct k_work *work) {
 
 static int ano_press(struct zmk_behavior_binding *binding, struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
+    if (binding->param1 == ANO_SCROLL_DOWN || binding->param1 == ANO_SCROLL_UP) {
+        if (usb_ready()) {
+            scroll(binding->param1 == ANO_SCROLL_UP ? 1 : -1);
+        }
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
     k_mutex_lock(&alt_lock, K_FOREVER);
     if (usb_ready()) {
-        if (binding->param1) {
+        if (binding->param1 == ANO_SWITCH_REPEAT) {
             if (!alt_active) {
                 alt_active = true;
                 key(LALT, true);
@@ -272,7 +302,7 @@ static int ano_press(struct zmk_behavior_binding *binding, struct zmk_behavior_b
 
 static int ano_release(struct zmk_behavior_binding *binding, struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
-    if (binding->param1) {
+    if (binding->param1 == ANO_SWITCH_REPEAT) {
         k_mutex_lock(&alt_lock, K_FOREVER);
         stop_alt();
         k_mutex_unlock(&alt_lock);
@@ -315,18 +345,22 @@ BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL,
 static int standalone_init(void) {
     k_work_init_delayable(&alt_work, repeat_alt);
     if (!gpio_is_ready_dt(&power)) {
+        LOG_ERR("AJS power GPIO unavailable");
         return -ENODEV;
     }
     int err = gpio_pin_configure_dt(&power, GPIO_OUTPUT_INACTIVE);
     if (err) {
+        LOG_ERR("AJS power GPIO setup: %d", err);
         return err;
     }
     for (size_t i = 0; i < ARRAY_SIZE(channels); i++) {
         if (!adc_is_ready_dt(&channels[i])) {
+            LOG_ERR("AJS ADC unavailable");
             return -ENODEV;
         }
         err = adc_channel_setup_dt(&channels[i]);
         if (err) {
+            LOG_ERR("AJS ADC channel %u setup: %d", (unsigned int)i, err);
             return err;
         }
     }

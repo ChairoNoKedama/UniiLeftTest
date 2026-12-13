@@ -4,16 +4,21 @@
 
 / {
     behaviors {
-        ano_tab: ano_tab {
+        ano_action: ano_action {
             compatible = "unii,behavior-ano-tab";
             #binding-cells = <1>;
         };
         ano_scroll: ano_scroll {
             compatible = "zmk,behavior-sensor-rotate";
             #sensor-binding-cells = <0>;
-            bindings = <&msc SCRL_DOWN>, <&msc SCRL_UP>;
+            bindings = <&ano_action 2>, <&ano_action 3>;
             tap-ms = <20>;
         };
+    };
+
+    unii_wheel_listener {
+        compatible = "zmk,input-listener";
+        device = <&ano_action>;
     };
 
     combos {
@@ -32,7 +37,7 @@
                 &kp TAB &kp Q &kp W &kp E &kp R &kp T &kp ESC &kp LSHIFT &kp A &kp S &kp D &kp F &kp G &kp INT4 &kp LCTRL &kp Z &kp X &kp C &kp V &kp B &kp LALT &kp GRAVE
                 &lt 2 SPACE
                 &kp N4 &kp N5 &kp N1 &kp N2 &kp N3
-                &mkp LCLK &ano_tab 1 &ano_tab 0 &kp LG(TAB) &kp LC(TAB)
+                &mkp LCLK &ano_action 1 &ano_action 0 &kp LG(TAB) &kp LC(TAB)
                 &tog 1 &kp PRINTSCREEN
             >;
             sensor-bindings = <&ano_scroll>;
