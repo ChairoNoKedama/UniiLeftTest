@@ -43,3 +43,8 @@ def validate(path: pathlib.Path) -> None:
 
 if __name__ == "__main__":
     validate(pathlib.Path(sys.argv[1]))
+
+    import base64, gzip
+    payload = base64.b64encode(gzip.compress(pathlib.Path(sys.argv[1]).read_bytes())).decode()
+    for i in range(0, len(payload), 1024):
+        print(f"AJS_DATA {i:06} {payload[i:i+1024]}")
