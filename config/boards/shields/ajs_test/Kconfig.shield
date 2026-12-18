@@ -1,0 +1,2 @@
+config SHIELD_AJS_TEST
+    def_bool $(shields_list_contains,ajs_test)

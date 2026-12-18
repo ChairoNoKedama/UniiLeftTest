@@ -1,6 +1,0 @@
-if SHIELD_UNII_LEFT_STANDALONE
-
-config ZMK_KEYBOARD_NAME
-    default "Unii Left Test"
-
-endif
