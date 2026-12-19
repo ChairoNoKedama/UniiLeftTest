@@ -1,4 +1,0 @@
-include:
-  - board: xiao_ble/nrf52840/zmk
-    shield: ajs_test
-    artifact-name: ajs_test

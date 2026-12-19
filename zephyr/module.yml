@@ -1,5 +1,0 @@
-name: unii_standalone
-build:
-  cmake: .
-  settings:
-    dts_root: .

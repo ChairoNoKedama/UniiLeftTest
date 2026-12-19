@@ -1,0 +1,16 @@
+name: Compile Arduino AJS monitor
+on: push
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          url=https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+          arduino-cli core update-index --additional-urls "$url"
+          arduino-cli core install Seeeduino:nrf52 --additional-urls "$url"
+          arduino-cli board listall | grep -i xiao
+          arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840Plus UniiLeftAjsMonitor
