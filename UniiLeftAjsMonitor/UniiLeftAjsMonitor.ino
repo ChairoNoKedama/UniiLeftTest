@@ -1,7 +1,9 @@
 // Unii left PCB J2 - Seeed XIAO nRF52840 Plus (Seeed nRF52 Boards)
 // USB serial only. Disconnect the coin cell. Do not bridge D2 to 3V3.
 #include <Arduino.h>
+#if defined(ARDUINO_ARCH_NRF52) && !defined(ARDUINO_ARCH_MBED)
 #include <Adafruit_TinyUSB.h>
+#endif
 
 constexpr uint8_t kAxisX = A0;  // J2.5 P0.02
 constexpr uint8_t kAxisY = A1;  // J2.2 P0.03
