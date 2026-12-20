@@ -14,8 +14,8 @@ jobs:
           arduino-cli core update-index --additional-urls "$url"
           arduino-cli core install Seeeduino:nrf52 --additional-urls "$url"
           arduino-cli board listall | grep -i xiao
-          arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840Plus UniiLeftAjsMonitor
+          arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840Plus UniiLeftAjsMonitorV2
           arduino-cli core install Seeeduino:mbed --additional-urls "$url"
           arduino-cli board listall | grep -i xiao
           board=$(arduino-cli board listall | awk 'tolower($0) ~ /52840/ && tolower($0) ~ /plus/ && tolower($0) !~ /sense/ && /Seeeduino:mbed:/ {print $NF;exit}')
-          arduino-cli compile --fqbn "$board" UniiLeftAjsMonitor
+          arduino-cli compile --fqbn "$board" UniiLeftAjsMonitorV2

@@ -7,13 +7,20 @@
 
 constexpr uint8_t kAxisX = A0;  // J2.5 P0.02
 constexpr uint8_t kAxisY = A1;  // J2.2 P0.03
-constexpr uint8_t kPush = D10;  // J2.3 P1.15, active low
+#if defined(ARDUINO_ARCH_MBED)
+#include <mbed.h>
+static mbed::DigitalIn pushInput(P1_15, PullUp);
+#else
+constexpr uint8_t kPush = D10;
+#endif
 constexpr uint8_t kSupply = D2; // J2.1 P0.28, J2.4 = GND
 
 void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
+#if !defined(ARDUINO_ARCH_MBED)
   pinMode(kPush, INPUT_PULLUP);
+#endif
   pinMode(kSupply, OUTPUT);
   digitalWrite(kSupply, HIGH);
   delay(100);
@@ -28,14 +35,18 @@ void loop() {
     return;
   }
 
+#if defined(ARDUINO_ARCH_MBED)
+  const int sw = pushInput.read();
+#else
   const int sw = digitalRead(kPush);
+#endif
   const uint32_t now = millis();
   if (now - lastPrint >= 100 || sw != lastSwitch) {
     lastPrint = now;
     lastSwitch = sw;
     const int x = analogRead(kAxisX);
     const int y = analogRead(kAxisY);
-    Serial.print("X=");
+    Serial.print("V2 X=");
     Serial.print(x);
     Serial.print("\tY=");
     Serial.print(y);
@@ -45,3 +56,4 @@ void loop() {
   }
   delay(5);
 }
+
