@@ -24,10 +24,10 @@ enum ano_command { ANO_SWITCH_ONCE, ANO_SWITCH_REPEAT, ANO_SCROLL_DOWN, ANO_SCRO
 enum {
     SAMPLE_MS = 20, CAL_SAMPLES = 32,
     ADC_CENTER = 2048, ADC_MAX = 4095, ADC_RAIL_MARGIN = 64, ADC_CAL_SPAN = 128,
-    PRESS = 300, RELEASE = 150, DEEP = 900,
-    REPEAT_DELAY = 300, REPEAT_INTERVAL = 80,
+    PRESS = 420, RELEASE = 250, DEEP = 900,
+    REPEAT_DELAY = 320, REPEAT_INTERVAL = 85,
     ALT_DELAY = 400, ALT_INTERVAL = 250,
-    SWAP_XY = 0, INVERT_X = 0, INVERT_Y = 0,
+    SWAP_XY = 0, INVERT_X = 0, INVERT_Y = 1,
 };
 
 #define AJS DT_NODELABEL(ajs)
@@ -49,6 +49,7 @@ static int64_t next_sample_log;
 static int sums[2], lows[2], highs[2], filtered[2], samples;
 static bool powered, calibrated, filter_valid, armed, scroll_mode;
 static bool navigation_sent;
+static int selected_axis = -1;
 static int64_t scroll_due;
 static bool alt_active, keyboard_resync;
 static int64_t alt_due;
@@ -86,6 +87,7 @@ static void reset_stick(void) {
     for (size_t i = 0; i < ARRAY_SIZE(axes); i++) {
         axes[i] = (struct axis){0};
     }
+    selected_axis = -1;
     filter_valid = false;
     armed = false;
     navigation_sent = false;
@@ -105,7 +107,7 @@ static void calibrate(const int16_t values[2]) {
         return;
     }
     for (size_t i = 0; i < ARRAY_SIZE(center); i++) {
-        if (highs[i] - lows[i] > ADC_CAL_SPAN || lows[i] < ADC_RAIL_MARGIN ||
+        if (abs(sums[i] / CAL_SAMPLES - ADC_CENTER) > 350 || highs[i] - lows[i] > ADC_CAL_SPAN || lows[i] < ADC_RAIL_MARGIN ||
             highs[i] > ADC_MAX - ADC_RAIL_MARGIN) {
             LOG_INF("AJS retry: X=%d..%d Y=%d..%d", lows[0], highs[0], lows[1], highs[1]);
             reset_calibration_window();
@@ -132,7 +134,7 @@ static int direction(int delta, int previous) {
 static void arrow_sample(int index, int delta, int64_t now) {
     struct axis *axis = &axes[index];
     const int next = direction(delta, axis->direction);
-    const bool deep = next != 0 && abs(delta) >= DEEP;
+    const bool deep = next != 0 && abs(delta) >= (axis->deep ? DEEP - 170 : DEEP);
     if (next && next != axis->direction) {
         tap(arrows[index][next > 0]);
     }
@@ -163,7 +165,7 @@ static void scroll_sample(int x, int y, int64_t now) {
         return;
     }
     const int magnitude = CLAMP(abs(y), PRESS, ADC_CENTER);
-    const int interval = 180 - 140 * (magnitude - PRESS) / (ADC_CENTER - PRESS);
+    const int interval = 150 - 115 * (MIN(magnitude, 1400) - PRESS) / (1400 - PRESS);
     scroll(-vertical);
     scroll_due = now + interval;
 }
@@ -192,11 +194,19 @@ static void process_sample(const int16_t values[2]) {
         return;
     }
     const int64_t now = k_uptime_get();
+    const int mag = MAX(abs(x), abs(y));
+    if (mag <= RELEASE) {
+        selected_axis = -1;
+    } else if (selected_axis == -1 && mag >= PRESS) {
+        selected_axis = abs(x) > abs(y) ? 0 : 1;
+    }
+    const int sx = selected_axis == 0 ? x : 0;
+    const int sy = selected_axis == 1 ? y : 0;
     if (scroll_mode) {
-        scroll_sample(x, y, now);
+        scroll_sample(sx, sy, now);
     } else {
-        arrow_sample(0, x, now);
-        arrow_sample(1, y, now);
+        arrow_sample(0, sx, now);
+        arrow_sample(1, sy, now);
     }
 }
 

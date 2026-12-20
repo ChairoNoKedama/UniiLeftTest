@@ -1,27 +1,35 @@
-name: Build Unii left standalone
-
-on:
-  push:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
+name: Unii firmware
+on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@4de313367288aad5aeaa1243890e40dc813f7008
-
   verify:
-    name: Verify nRF52840 UF2
-    runs-on: ubuntu-latest
     needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        name: [unii_left_usb_test]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download merged firmware artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: firmware
-          path: firmware
-      - name: Check UF2 file format, family, and block sequence
-        run: python3 scripts/verify_uf2.py firmware/unii_left_standalone.uf2
+      - run: |
+          python3 - <<'PY'
+          import struct, hashlib, base64, gzip
+          from pathlib import Path
+          f=next(Path('.').rglob('${{ matrix.name }}.uf2'))
+          raw=f.read_bytes()
+          assert raw and len(raw)%512==0
+          addr=0x27000
+          for i in range(len(raw)//512):
+              a,b,flags,pos,n,idx,total,fam=struct.unpack_from('<8I',raw,i*512)
+              assert (a,b,idx,total,fam)==(0x0A324655,0x9E5D5157,i,len(raw)//512,0xADA52840)
+              assert flags&8192 and pos==addr and 0<n<=476
+              assert struct.unpack_from('<I',raw,i*512+508)[0]==0x0ab16f30
+              addr+=n
+          assert addr<=0xec000
+          print('UF2_PASS', f.name, hashlib.sha256(raw).hexdigest(), len(raw))
+          data=base64.b64encode(gzip.compress(raw)).decode()
+          for i in range(0,len(data),2048):
+              print('UF2_DATA',i,data[i:i+2048])
+          PY
