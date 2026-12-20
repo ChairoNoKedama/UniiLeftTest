@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
       - run: |
+          pipx install adafruit-nrfutil
           url=https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
           arduino-cli core update-index --additional-urls "$url"
           arduino-cli core install Seeeduino:mbed@2.9.3 --additional-urls "$url"
